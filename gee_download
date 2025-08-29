@@ -1,0 +1,61 @@
+// =================================================================================
+// 1. Parameter Configuration
+// =================================================================================
+
+// Define the start and end years for the data download.
+var startYear = 1950;
+var endYear = 2024;
+
+// Define the region of interest (ROI) using coordinates for Sindh Province.
+var sindh_province = ee.Geometry.Rectangle([66.3, 23.5, 71.3, 28.8]);
+
+// Specify the climate variables (bands) to be selected.
+var bandsToSelect = ['temperature_2m', 'total_precipitation'];
+
+// =================================================================================
+// 2. Main Program Logic
+// =================================================================================
+
+// Center the map on the ROI for visualization purposes in the GEE Code Editor.
+Map.centerObject(sindh_province, 6);
+Map.addLayer(sindh_province, {color: 'FF0000'}, 'Sindh Province ROI');
+
+// Loop through each year from startYear to endYear.
+for (var year = startYear; year <= endYear; year++) {
+
+  // 1. Define the start and end dates for the current year.
+  var startDate = ee.Date.fromYMD(year, 1, 1);
+  var endDate = ee.Date.fromYMD(year, 12, 31);
+
+  // 2. Load the ERA5-Land Hourly collection and apply filters.
+  var era5_land_collection = ee.ImageCollection('ECMWF/ERA5_LAND/HOURLY')
+      // Filter by the date range for the current year.
+      .filterDate(startDate, endDate)
+      // Filter by the geographic bounds of the ROI.
+      .filterBounds(sindh_province)
+      // Filter to select only 6-hourly timesteps (00:00, 06:00, 12:00, 18:00 UTC).
+      .filter(ee.Filter.inList('hour', [0, 6, 12, 18]))
+      // Select the specified variables.
+      .select(bandsToSelect);
+
+  // 3. Convert the annual ImageCollection to a single multi-band Image.
+  // This stacks all images from the year into bands named after their timestamp.
+  var imageToExport = era5_land_collection.toBands();
+
+  // 4. Define the export parameters for the current year's image.
+  var exportParams = {
+    image: imageToExport,
+    description: 'ERA5_Land_6-hourly_' + year + '_Sindh',
+    folder: 'GEE_ERA5_6-hourly_Download', // Target folder in your Google Drive.
+    fileNamePrefix: 'era5_land_6-hourly_' + year + '_sindh',
+    region: sindh_province,
+    scale: 11132, // Approx. 0.1 degree resolution in meters.
+    fileFormat: 'GeoTIFF',
+    maxPixels: 1e13
+  };
+
+  // 5. Create the export task to Google Drive.
+  // The tasks must be run manually from the "Tasks" tab in the GEE Code Editor.
+  Export.image.toDrive(exportParams);
+
+} // End of year loop.
